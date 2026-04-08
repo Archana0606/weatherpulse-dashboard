@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeatherPulse v1.0</title>
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+  <!-- Styles -->
+  <style>
+    body {
+      margin: 0;
+      font-family: 'DM Sans', sans-serif;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: #e0f7fa;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    #root {
+      width: 95%;
+      max-width: 1200px;
+    }
+    .card {
+      background: rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 20px;
+      margin: 10px 0;
+      backdrop-filter: blur(10px);
+      transition: transform 0.2s;
+    }
+    .card:hover { transform: translateY(-5px); }
+    h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+      color: cyan;
+    }
+    input {
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      width: 80%;
+      margin-right: 10px;
+    }
+    button {
+      padding: 10px 15px;
+      border: none;
+      border-radius: 8px;
+      background: cyan;
+      color: #000;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .forecast {
+      display: flex;
+      overflow-x: auto;
+    }
+    .forecast div {
+      min-width: 100px;
+      margin: 5px;
+      padding: 10px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 8px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- React + Babel -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+
+  <!-- App Code -->
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    function WeatherPulse() {
+      const [city, setCity] = useState("Chennai");
+      const [weather, setWeather] = useState(null);
+      const [aqi, setAqi] = useState(null);
+
+      const fetchWeather = async () => {
+        try {
+          // Step 1: Get coordinates
+          const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${city}`);
+          const geoData = await geoRes.json();
+          if (!geoData.results || geoData.results.length === 0) return;
+          const { latitude, longitude } = geoData.results[0];
+
+          // Step 2: Weather forecast
+          const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&hourly=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_mean&current_weather=true`);
+          const weatherData = await weatherRes.json();
+          setWeather(weatherData);
+
+          // Step 3: Air Quality
+          const aqiRes = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&hourly=pm10,pm2_5,us_aqi`);
+          const aqiData = await aqiRes.json();
+          setAqi(aqiData);
+        } catch (err) {
+          console.error(err);
+        }
+      };
+
+      useEffect(() => { fetchWeather(); }, []);
+
+      return (
+        <div>
+          <h1>WeatherPulse</h1>
+          <div className="card">
+            <input value={city} onChange={e => setCity(e.target.value)} placeholder="Enter city..." />
+            <button onClick={fetchWeather}>Search</button>
+          </div>
+
+          {weather && (
+            <div className="card">
+              <h2>Current Weather in {city}</h2>
+              <p>Temperature: {weather.current_weather.temperature}°C</p>
+              <p>Wind: {weather.current_weather.windspeed} km/h</p>
+            </div>
+          )}
+
+          {weather && (
+            <div className="card">
+              <h2>7-Day Forecast</h2>
+              <div className="forecast">
+                {weather.daily.time.map((day, i) => (
+                  <div key={day}>
+                    <strong>{day}</strong>
+                    <p>{weather.daily.temperature_2m_max[i]}° / {weather.daily.temperature_2m_min[i]}°</p>
+                    <p>Rain: {weather.daily.precipitation_probability_mean[i]}%</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {aqi && (
+            <div className="card">
+              <h2>Air Quality Index</h2>
+              <p>US AQI: {aqi.hourly.us_aqi[0]}</p>
+              <p>PM2.5: {aqi.hourly.pm2_5[0]} µg/m³</p>
+              <p>PM10: {aqi.hourly.pm10[0]} µg/m³</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<WeatherPulse />);
+  </script>
+</body>
+</html>
+
